@@ -1,0 +1,99 @@
+name: IaC Security CI
+
+# Every change to the infrastructure code is formatted, validated, linted and
+# scanned for misconfigurations before it can be merged.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  terraform:
+    name: Terraform fmt & validate
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: terraform/aws-hardened-vps
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+      - name: Check formatting
+        run: terraform fmt -check -recursive -diff
+      - name: Init (no backend, no credentials)
+        run: terraform init -backend=false -input=false
+      - name: Validate
+        run: terraform validate
+
+  checkov:
+    name: Misconfiguration scan (Checkov)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Checkov
+        run: pip install checkov
+      - name: Scan Terraform and Kubernetes
+        run: >-
+          checkov -d .
+          --framework terraform kubernetes
+          -o cli -o sarif
+          --output-file-path console,checkov.sarif
+          --compact
+      - name: Upload results to GitHub code scanning
+        if: always() && hashFiles('checkov.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: checkov.sarif
+          category: checkov
+
+  ansible:
+    name: Ansible lint
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ansible
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Ansible and ansible-lint
+        run: pip install ansible-core ansible-lint
+      - name: Install required collections
+        run: ansible-galaxy collection install -r requirements.yml
+      - name: Lint (production profile)
+        run: ansible-lint --profile production site.yml
+      - name: Syntax check
+        run: ansible-playbook --syntax-check -i inventory.example.ini site.yml
+
+  kubernetes:
+    name: Kubernetes manifests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install kubeconform
+        run: |
+          curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar xz kubeconform
+          sudo mv kubeconform /usr/local/bin/
+      - name: Validate against Kubernetes schemas
+        run: kubeconform -strict -summary kubernetes/
+      - name: YAML lint
+        run: |
+          pip install yamllint
+          yamllint -d "{extends: default, rules: {line-length: {max: 140}, truthy: {check-keys: false}, document-start: disable}}" ansible kubernetes

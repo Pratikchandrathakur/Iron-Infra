@@ -1,0 +1,32 @@
+---
+# Users allowed to log in over SSH. Leave empty to allow any non-root user.
+hardening_ssh_allow_users: []
+hardening_ssh_port: 22
+# Extra TCP ports to open in UFW (SSH is always allowed, rate-limited).
+hardening_open_tcp_ports:
+  - 443
+hardening_fail2ban_maxretry: 5
+hardening_fail2ban_bantime: 3600
+hardening_packages:
+  - ufw
+  - fail2ban
+  - unattended-upgrades
+  - auditd
+  - apparmor
+hardening_sysctl:
+  net.ipv4.conf.all.accept_redirects: 0
+  net.ipv4.conf.default.accept_redirects: 0
+  net.ipv4.conf.all.send_redirects: 0
+  net.ipv4.conf.all.accept_source_route: 0
+  net.ipv4.conf.all.rp_filter: 1
+  net.ipv4.conf.all.log_martians: 1
+  net.ipv4.icmp_echo_ignore_broadcasts: 1
+  net.ipv4.tcp_syncookies: 1
+  net.ipv6.conf.all.accept_redirects: 0
+  net.ipv6.conf.all.accept_ra: 0
+  kernel.kptr_restrict: 2
+  kernel.dmesg_restrict: 1
+  kernel.randomize_va_space: 2
+  fs.protected_hardlinks: 1
+  fs.protected_symlinks: 1
+  fs.suid_dumpable: 0

@@ -1,0 +1,14 @@
+---
+galaxy_info:
+  role_name: hardening
+  namespace: pratikchandrathakur
+  author: Pratik Chandra Thakur
+  description: Baseline hardening for Ubuntu 22.04/24.04 servers (SSH, UFW, fail2ban, sysctl, auto-updates)
+  license: Apache-2.0
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - jammy
+        - noble
+dependencies: []
